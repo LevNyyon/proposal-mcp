@@ -1,7 +1,7 @@
 {
   "name": "proposal-mcp",
-  "version": "0.1.0",
-  "description": "Local MCP server that renders structured fields into a clean, branded, print-ready proposal (HTML, optional PDF).",
+  "version": "0.2.0",
+  "description": "Local MCP server that renders, themes, and edits clean branded proposals (HTML, optional PDF), reusing a stored business profile.",
   "type": "module",
   "bin": { "proposal-mcp": "index.js" },
   "scripts": { "selfcheck": "node index.js --demo" },

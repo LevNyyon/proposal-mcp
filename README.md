@@ -27,9 +27,27 @@ Register it with your MCP client:
 }
 ```
 
-## The tool: `render_proposal`
+## Tools
 
-Key fields (all but `client` optional — sections are omitted if you skip them):
+| Tool | Does |
+|---|---|
+| `save_profile` | Store reusable details once: brand, logo, contact, your **Terms / SPA link**, theme + colors. Merges on each call. |
+| `get_profile` | Returns your profile — or, on first run, a checklist of what to ask for. |
+| `render_proposal` | Render a proposal. Pulls brand/legal/theme from the profile, so you only describe the deal. |
+| `update_proposal` | Edit a past proposal by `client` — loads its saved data, applies your changes, re-renders. |
+| `list_proposals` | List what's saved on this machine. |
+
+## First run
+
+Call `get_profile`. With nothing stored it returns a short checklist — company name, contact, whether you have a Terms/Service-Provider agreement (and its link), and a design theme. Feed the answers to `save_profile` once; every proposal after that carries your brand and links to your agreement automatically. Profile lives in `~/.proposal-mcp/profile.json`.
+
+## Design
+
+Three built-in themes — `paper` (default), `midnight`, `warm` — set on the profile or per proposal. Override any color (`paper`, `ink`, `card`, `line`, `mute`, `frame`) via `colors`.
+
+## `render_proposal` fields
+
+All but `client` optional — sections are omitted if you skip them:
 
 | Field | What it is |
 |---|---|
