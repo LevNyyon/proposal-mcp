@@ -9,6 +9,7 @@ import { writeFileSync, readFileSync, mkdirSync, existsSync, readdirSync } from 
 import { execFileSync } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 // --- paths (read env live so they're overridable / testable) ---
 const home = () => process.env.PROPOSAL_HOME || join(homedir(), ".proposal-mcp");
@@ -155,19 +156,31 @@ function toPdf(htmlPath, pdfPath) {
   } catch { return null; } // ponytail: pdf is best-effort; HTML is the real output
 }
 
+// pick a filename that won't silently overwrite a DIFFERENT client with the same slug
+function targetSlug(data) {
+  let s = slug(data.client), p = join(out(), s + ".json"), i = 2;
+  while (existsSync(p)) {
+    try { if (JSON.parse(readFileSync(p, "utf8")).client === data.client) break; } catch { break; }
+    s = slug(data.client) + "-" + i++; p = join(out(), s + ".json");
+  }
+  return s;
+}
 // render + persist input data (so update_proposal can reload and edit it)
 function doRender(data) {
   mkdirSync(out(), { recursive: true });
-  const base = join(out(), slug(data.client));
+  const base = join(out(), targetSlug(data));
   writeFileSync(base + ".json", JSON.stringify(data, null, 2));
   writeFileSync(base + ".html", renderProposal(configFor(data)));
   const pdf = data.pdf ? toPdf(base + ".html", base + ".pdf") : null;
   return { htmlPath: base + ".html", pdfPath: pdf };
 }
 function doUpdate(client, patch) {
-  const dp = join(out(), slug(client) + ".json");
+  const dp = join(out(), slug(client) + ".json"); // ponytail: keyed on the slug; keep near-identical client names distinct
   const saved = JSON.parse(readFileSync(dp, "utf8")); // throws if not found
-  return doRender({ ...saved, ...patch, client: saved.client || client }); // ponytail: patch replaces arrays wholesale
+  const merged = { ...saved, ...patch, client: saved.client || client }; // ponytail: arrays replace wholesale — resend the full list to edit one
+  if (patch.pricing) merged.pricing = { ...saved.pricing, ...patch.pricing }; // keep sibling (build/ongoing) on a partial price edit
+  if (patch.colors) merged.colors = { ...saved.colors, ...patch.colors };
+  return doRender(merged);
 }
 
 // --- schemas ---
@@ -236,11 +249,17 @@ server.tool("update_proposal", "Edit a previously rendered proposal: loads its s
 
 server.tool("list_proposals", "List proposals saved on this machine (client name + file paths).", {}, async () => {
   let files = [];
-  try { files = readdirSync(out()).filter((f) => f.endsWith(".json")); } catch {}
+  try { files = readdirSync(out()).filter((f) => f.endsWith(".json") && f !== "profile.json"); } catch {}
   if (!files.length) return { content: [{ type: "text", text: "No proposals yet." }] };
-  const rows = files.map((f) => { const c = f.replace(/\.json$/, ""); return `- ${c}  →  ${join(out(), c)}.html`; });
+  const rows = files.map((f) => {
+    const base = f.replace(/\.json$/, "");
+    let name = base; try { name = JSON.parse(readFileSync(join(out(), f), "utf8")).client || base; } catch {}
+    return `- ${name}  →  ${join(out(), base)}.html`;
+  });
   return { content: [{ type: "text", text: rows.join("\n") }] };
 });
+
+export { server, loadProfile, saveProfile, configFor, renderProposal, doRender, doUpdate, SETUP, THEMES };
 
 if (process.argv.includes("--demo")) {
   const tmp = join(homedir(), ".cache", "proposal-mcp-demo-" + process.pid);
@@ -255,8 +274,14 @@ if (process.argv.includes("--demo")) {
   if (html.toLowerCase().includes("nyyon")) throw new Error("brand leaked into defaults");
   const up = doUpdate("Acme", { sub: "edited subtitle" });
   if (!readFileSync(up.htmlPath, "utf8").includes("edited subtitle")) throw new Error("update did not apply");
+  doRender({ client: "Mergeguard", pricing: { build: { now: "$1" }, ongoing: { rows: [{ amount: "$9", note: "/mo" }] } } });
+  doUpdate("Mergeguard", { pricing: { build: { now: "$2" } } });
+  const mg = readFileSync(join(out(), "mergeguard.html"), "utf8");
+  if (!mg.includes("$9") || !mg.includes("$2")) throw new Error("partial price edit lost a sibling");
   console.log("selfcheck ok");
   process.exit(0);
 }
 
-await server.connect(new StdioServerTransport());
+else if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await server.connect(new StdioServerTransport());
+}
