@@ -1,0 +1,13 @@
+{
+  "name": "proposal-mcp",
+  "version": "0.1.0",
+  "description": "Local MCP server that renders structured fields into a clean, branded, print-ready proposal (HTML, optional PDF).",
+  "type": "module",
+  "bin": { "proposal-mcp": "index.js" },
+  "scripts": { "selfcheck": "node index.js --demo" },
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "zod": "^3.23.0"
+  }
+}
